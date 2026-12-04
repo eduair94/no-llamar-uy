@@ -41,6 +41,15 @@ npm run test:ocr
 GET /health
 ```
 
+### Authentication and outbound limits
+
+Every `POST /ocr*` route requires the `x-api-key` header (or `Authorization: Bearer <key>`) matching `OCR_API_KEY`
+(comma-separated values are accepted, to rotate keys). With `OCR_API_KEY` unset those routes answer `503`.
+
+Image URLs are fetched only over http/https, on ports `OCR_FETCH_ALLOWED_PORTS` (default `80,443`), to public addresses
+(private, loopback, link-local, CGNAT, multicast, reserved and this host's own addresses are refused after DNS resolution,
+on every redirect hop), with a 10 s timeout and a 5 MB size cap. Base64 images are capped at 5 MB too.
+
 ### Single Image OCR
 ```http
 POST /ocr

@@ -1,7 +1,7 @@
-import axios from "axios";
 import { promises as fs } from "fs";
 import * as path from "path";
 import { createWorker, OEM, PSM } from "tesseract.js";
+import { DEFAULT_MAX_BYTES, safeFetchBuffer } from "./security/safeFetch";
 
 export interface OCRResult {
   success: boolean;
@@ -83,7 +83,6 @@ export class OCRService {
 
       const res = {
         success: true,
-        tempImagePath,
         text: ocrResult.text,
         cleanedText: ocrResult.cleanedText,
         confidence: ocrResult.confidence,
@@ -115,9 +114,11 @@ export class OCRService {
    */
   private async downloadImage(imageUrl: string, cookies?: string): Promise<Buffer> {
     try {
-      const response = await axios.get(imageUrl, {
-        timeout: 10000,
-        responseType: "arraybuffer",
+      // Caller-supplied URL: public destinations only, bounded size and time.
+      return await safeFetchBuffer(imageUrl, {
+        timeoutMs: 10000,
+        maxBytes: DEFAULT_MAX_BYTES,
+        maxRedirects: 3,
         headers: {
           cookies: cookies || "",
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
@@ -125,8 +126,6 @@ export class OCRService {
           "Accept-Language": "es-ES,es;q=0.9",
         },
       });
-
-      return Buffer.from(response.data);
     } catch (error) {
       throw new Error(`Failed to download image: ${error instanceof Error ? error.message : "Unknown error"}`);
     }
@@ -366,7 +365,11 @@ export class OCRService {
       base64Data = base64Data.replace(/\s/g, "");
 
       // Convert to buffer
-      return Buffer.from(base64Data, "base64");
+      const buffer = Buffer.from(base64Data, "base64");
+      if (buffer.length > DEFAULT_MAX_BYTES) {
+        throw new Error("Image too large");
+      }
+      return buffer;
     } catch (error) {
       throw new Error(`Failed to convert base64 to buffer: ${error instanceof Error ? error.message : "Unknown error"}`);
     }

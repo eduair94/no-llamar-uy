@@ -819,6 +819,7 @@ export class PhoneChecker {
               headers: {
                 "Content-Type": "application/json",
                 "User-Agent": "PhoneChecker/1.0",
+                ...(process.env.OCR_API_KEY ? { "x-api-key": process.env.OCR_API_KEY } : {}),
               },
             }
           );
