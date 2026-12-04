@@ -26,6 +26,7 @@
     "test:json": "ts-node test-json-simple.ts",
     "test:enhanced": "ts-node test-enhanced-features.ts",
     "test:ocr": "ts-node test-ocr-api.ts",
+    "test:security": "ts-node test-ocr-security.ts",
     "test:api": "bash test_api.sh",
     "test:api:complete": "bash test-api-complete.sh",
     "test:api:node": "ts-node test-api.ts",

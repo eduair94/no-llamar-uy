@@ -3,6 +3,7 @@ import dotenv = require("dotenv");
 import express = require("express");
 import { rateLimit } from "express-rate-limit";
 import { OCRResult, OCRService } from "./OCRService";
+import { requireApiKey } from "./security/apiKeyAuth";
 dotenv.config();
 
 const app = express();
@@ -29,6 +30,10 @@ const limiter = rateLimit({
 
 app.use(limiter);
 
+// Every OCR route needs an API key (OCR_API_KEY). Without one configured the
+// routes answer 503: the service never runs unauthenticated.
+app.use("/ocr", requireApiKey);
+
 // Health check endpoint
 app.get("/health", (req, res) => {
   res.json({
@@ -36,7 +41,6 @@ app.get("/health", (req, res) => {
     service: "OCR API",
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
-    memory: process.memoryUsage(),
   });
 });
 
@@ -110,6 +114,14 @@ app.post("/ocr/captcha", async (req, res) => {
       });
     }
 
+    if (typeof imageUrl !== "string" || (cookies !== undefined && typeof cookies !== "string") || (charWhitelist !== undefined && typeof charWhitelist !== "string")) {
+      return res.status(400).json({
+        success: false,
+        error: "imageUrl, cookies and charWhitelist must be strings",
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     // Detect if it's a base64 string or URL
     const isBase64 = imageUrl.startsWith("data:image/") || (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://") && imageUrl.length > 100);
 
@@ -164,6 +176,14 @@ app.post("/ocr/batch", async (req, res) => {
       return res.status(400).json({
         success: false,
         error: "imageUrls array cannot be empty",
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (imageUrls.some((imageUrl) => typeof imageUrl !== "string" || !imageUrl)) {
+      return res.status(400).json({
+        success: false,
+        error: "every imageUrl must be a non-empty string",
         timestamp: new Date().toISOString(),
       });
     }
@@ -228,6 +248,7 @@ app.get("/", (req, res) => {
       "POST /ocr/batch": "Process multiple image URLs/base64 (max 10)",
       "GET /": "API documentation",
     },
+    authentication: "POST /ocr* routes require the x-api-key header (or Authorization: Bearer <key>)",
     examples: {
       basicOCR: {
         url: "POST /ocr",
